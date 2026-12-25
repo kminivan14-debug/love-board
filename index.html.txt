@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Доска Любви</title>
+  <!-- Подключаем Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg-color: #FFF9C4; /* Нежно-желтый */
+      --pattern-opacity: 0.14;
+      --text-color: #3E2723;
+      --header-bg: rgba(255, 255, 255, 0.78);
+      --nav-bg: rgba(255, 255, 255, 0.92);
+      --accent: #FF4081;
+      --card-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+      --border-color: rgba(62, 39, 35, 0.15);
+    }
+
+    body.dark-theme {
+      --bg-color: #161829; /* Глубокий ночной */
+      --pattern-opacity: 0.18;
+      --text-color: #F5F5F5;
+      --header-bg: rgba(22, 24, 41, 0.85);
+      --nav-bg: rgba(26, 29, 50, 0.95);
+      --accent: #FF79B0;
+      --card-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      --border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.35s ease, color 0.35s ease;
+    }
+
+    /* Фоновый слой с эмодзи */
+    #emoji-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: var(--pattern-opacity);
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 18px;
+      padding: 12px;
+      font-size: 26px;
+      user-select: none;
+      overflow: hidden;
+      transform: rotate(-8deg) scale(1.15);
+    }
+
+    /* Анимация приветствия */
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: linear-gradient(135deg, #FF9A9E 0%, #FAD0C4 50%, #FFF9C4 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      animation: fadeOutSplash 0.7s ease 1.8s forwards;
+    }
+    .splash-heart {
+      font-size: 72px;
+      animation: pulseHeart 0.8s infinite alternate ease-in-out;
+      filter: drop-shadow(0 8px 16px rgba(255, 64, 129, 0.4));
+    }
+    .splash-title {
+      margin-top: 16px;
+      font-size: 32px;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 3px 12px rgba(216, 27, 96, 0.35);
+      animation: popIn 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    @keyframes pulseHeart {
+      from { transform: scale(1); }
+      to { transform: scale(1.22); }
+    }
+    @keyframes popIn {
+      from { transform: scale(0.5); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    @keyframes fadeOutSplash {
+      to { opacity: 0; visibility: hidden; }
+    }
+
+    /* Шапка */
+    header {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--header-bg);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-color);
+    }
+    .header-title {
+      font-size: 19px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #theme-toggle {
+      background: none;
+      border: 1px solid var(--border-color);
+      border-radius: 50%;
+      width: 38px;
+      height: 38px;
+      font-size: 19px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--text-color);
+    }
+
+    /* Доска со стикерами (компактно, чтобы влезало ~10 шт) */
+    main {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 10px 85px 10px;
+    }
+    .stickers-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      align-content: start;
+    }
+    .sticker {
+      position: relative;
+      padding: 20px 10px 12px 10px;
+      min-height: 92px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(0, 0, 0, 0.22);
+      box-shadow: var(--card-shadow);
+      color: #262626;
+      font-size: 14px;
+      line-height: 1.3;
+      word-break: break-word;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      animation: stickerAppear 0.25s ease-out;
+    }
+    @keyframes stickerAppear {
+      from { transform: scale(0.85); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .sticker-close {
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid rgba(0,0,0,0.15);
+      border-radius: 50%;
+      width: 22px;
+      height: 22px;
+      font-size: 13px;
+      font-weight: bold;
+      color: #333;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .sticker-author {
+      font-size: 10px;
+      opacity: 0.65;
+      margin-top: 6px;
+      text-align: right;
+      font-weight: 600;
+    }
+
+    /* Кнопка добавления (+) */
+    #fab-add {
+      position: fixed;
+      right: 16px;
+      bottom: 76px;
+      z-index: 10;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #FF4081, #FF80AB);
+      color: #fff;
+      font-size: 30px;
+      border: none;
+      box-shadow: 0 5px 15px rgba(255, 64, 129, 0.45);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s;
+    }
+    #fab-add:active { transform: scale(0.92); }
+
+    /* Нижняя навигация */
+    nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      height: 64px;
+      background: var(--nav-bg);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+    }
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--text-color);
+      opacity: 0.6;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 6px;
+      transition: all 0.2s;
+    }
+    .nav-btn .icon { font-size: 20px; }
+    .nav-btn.active {
+      opacity: 1;
+      color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    /* Модальные окна */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #fff;
+      color: #222;
+      width: 100%;
+      max-width: 330px;
+      border-radius: 18px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+      animation: popIn 0.2s ease-out;
+    }
+    .modal-box h3 { margin-bottom: 14px; font-size: 18px; }
+    .color-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .color-swatch {
+      height: 44px;
+      border-radius: 12px;
+      border: 2px solid rgba(0,0,0,0.2);
+      cursor: pointer;
+    }
+    textarea {
+      width: 100%;
+      height: 100px;
+      border-radius: 12px;
+      border: 1.5px solid #ccc;
+      padding: 10px;
+      font-size: 15px;
+      resize: none;
+      margin-bottom: 14px;
+      outline: none;
+    }
+    textarea:focus { border-color: #FF4081; }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+    }
+    .btn {
+      flex: 1;
+      padding: 10px;
+      border-radius: 10px;
+      border: none;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: #FF4081; color: #fff; }
+    .btn-secondary { background: #eee; color: #333; }
+    .btn-danger { background: #ff5252; color: #fff; }
+    .btn-success { background: #4caf50; color: #fff; }
+
+    /* Всплывающее поздравление */
+    #toast {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      z-index: 999;
+      background: linear-gradient(135deg, #FF4081, #FF9100);
+      color: #fff;
+      padding: 16px 24px;
+      border-radius: 20px;
+      font-size: 18px;
+      font-weight: 700;
+      text-align: center;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Яркая заставка -->
+  <div id="splash">
+    <div class="splash-heart">❤️</div>
+    <div class="splash-title">Доска Любви</div>
+  </div>
+
+  <!-- Фоновые эмодзи -->
+  <div id="emoji-bg"></div>
+
+  <!-- Шапка -->
+  <header>
+    <div class="header-title">Доска Любви ❤️</div>
+    <button id="theme-toggle" title="Сменить тему">🌙</button>
+  </header>
+
+  <!-- Поле стикеров -->
+  <main>
+    <div id="stickers-grid" class="stickers-grid"></div>
+  </main>
+
+  <!-- Кнопка создания стикера -->
+  <button id="fab-add">+</button>
+
+  <!-- 5 вкладок снизу -->
+  <nav>
+    <button class="nav-btn active" data-tab="schedule">
+      <span class="icon">📅</span>
+      <span>Расписание</span>
+    </button>
+    <button class="nav-btn" data-tab="todo">
+      <span class="icon">✅</span>
+      <span>Дела</span>
+    </button>
+    <button class="nav-btn" data-tab="dream">
+      <span class="icon">✨</span>
+      <span>Мечта</span>
+    </button>
+    <button class="nav-btn" data-tab="savings">
+      <span class="icon">💰</span>
+      <span>Копим</span>
+    </button>
+    <button class="nav-btn" data-tab="notes">
+      <span class="icon">📝</span>
+      <span>Заметки</span>
+    </button>
+  </nav>
+
+  <!-- Модалка 1: Выбор цвета -->
+  <div id="modal-color" class="modal-backdrop">
+    <div class="modal-box">
+      <h3>Выбери цвет стикера 🎨</h3>
+      <div class="color-grid">
+        <div class="color-swatch" style="background:#FFF59D" data-color="#FFF59D"></div>
+        <div class="color-swatch" style="background:#F8BBD0" data-color="#F8BBD0"></div>
+        <div class="color-swatch" style="background:#B3E5FC" data-color="#B3E5FC"></div>
+        <div class="color-swatch" style="background:#C8E6C9" data-color="#C8E6C9"></div>
+        <div class="color-swatch" style="background:#E1BEE7" data-color="#E1BEE7"></div>
+        <div class="color-swatch" style="background:#FFCCBC" data-color="#FFCCBC"></div>
+        <div class="color-swatch" style="background:#FFE0B2" data-color="#FFE0B2"></div>
+        <div class="color-swatch" style="background:#FFFFFF" data-color="#FFFFFF"></div>
+      </div>
+      <button class="btn btn-secondary" style="width:100%" onclick="closeModals()">Отмена</button>
+    </div>
+  </div>
+
+  <!-- Модалка 2: Ввод текста -->
+  <div id="modal-text" class="modal-backdrop">
+    <div class="modal-box">
+      <h3>Напиши послание 💌</h3>
+      <textarea id="sticker-input" placeholder="Введите текст..."></textarea>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeModals()">Отмена</button>
+        <button class="btn btn-primary" id="save-sticker">Прикрепить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка 3: Подтверждение удаления -->
+  <div id="modal-delete" class="modal-backdrop">
+    <div class="modal-box">
+      <h3>Точно хотите удалить?</h3>
+      <div class="modal-actions">
+        <button class="btn btn-success" id="confirm-no">Нет</button>
+        <button class="btn btn-danger" id="confirm-yes">Да</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Поздравление -->
+  <div id="toast">Ты выполнила цель! 🎉</div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, push, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA58hYwKtLLPAvQMaI6_XuYmZiZwJQfHcw",
+      authDomain: "love-board-db194.firebaseapp.com",
+      databaseURL: "https://love-board-db194-default-rtdb.firebaseio.com",
+      projectId: "love-board-db194",
+      storageBucket: "love-board-db194.firebasestorage.app",
+      messagingSenderId: "184364843450",
+      appId: "1:184364843450:web:5b2744a7fe553c8d629d83"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    // Инициализация Telegram
+    const tg = window.Telegram?.WebApp;
+    let userName = "Я";
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.initDataUnsafe?.user?.first_name) {
+        userName = tg.initDataUnsafe.user.first_name;
+      }
+    }
+
+    const tabEmojis = {
+      schedule: "📅",
+      todo: "✅",
+      dream: "✨",
+      savings: "💰",
+      notes: "📝"
+    };
+
+    let currentTab = "schedule";
+    let selectedColor = "#FFF59D";
+    let stickerToDelete = null;
+    let allStickers = {};
+
+    const emojiBg = document.getElementById("emoji-bg");
+    const grid = document.getElementById("stickers-grid");
+    const modalColor = document.getElementById("modal-color");
+    const modalText = document.getElementById("modal-text");
+    const modalDelete = document.getElementById("modal-delete");
+    const stickerInput = document.getElementById("sticker-input");
+    const toast = document.getElementById("toast");
+
+    // Фон из эмодзи
+    function updateBgPattern(tab) {
+      const emoji = tabEmojis[tab] || "❤️";
+      emojiBg.innerHTML = Array(60).fill(`<div>${emoji}</div>`).join("");
+    }
+    updateBgPattern(currentTab);
+
+    // Переключение темы
+    const themeBtn = document.getElementById("theme-toggle");
+    themeBtn.addEventListener("click", () => {
+      document.body.classList.toggle("dark-theme");
+      themeBtn.textContent = document.body.classList.contains("dark-theme") ? "☀️" : "🌙";
+    });
+
+    // Переключение вкладок
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTab = btn.dataset.tab;
+        updateBgPattern(currentTab);
+        renderStickers();
+      });
+    });
+
+    // Подписка на общую базу данных (стикеры появляются мгновенно у обоих)
+    const stickersRef = ref(db, "stickers");
+    onValue(stickersRef, (snapshot) => {
+      allStickers = snapshot.val() || {};
+      renderStickers();
+    });
+
+    function renderStickers() {
+      grid.innerHTML = "";
+      const entries = Object.entries(allStickers).filter(([_, s]) => s.tab === currentTab);
+      entries.reverse().forEach(([id, s]) => {
+        const card = document.createElement("div");
+        card.className = "sticker";
+        card.style.backgroundColor = s.color || "#FFF59D";
+
+        const closeBtn = document.createElement("button");
+        closeBtn.className = "sticker-close";
+        closeBtn.textContent = "×";
+        closeBtn.onclick = () => {
+          stickerToDelete = id;
+          modalDelete.classList.add("open");
+        };
+
+        const textDiv = document.createElement("div");
+        textDiv.textContent = s.text;
+
+        const authorDiv = document.createElement("div");
+        authorDiv.className = "sticker-author";
+        authorDiv.textContent = s.author || "";
+
+        card.append(closeBtn, textDiv, authorDiv);
+        grid.appendChild(card);
+      });
+    }
+
+    // Открытие выбора цвета
+    document.getElementById("fab-add").addEventListener("click", () => {
+      modalColor.classList.add("open");
+    });
+
+    // Выбор цвета -> переход к тексту
+    document.querySelectorAll(".color-swatch").forEach(swatch => {
+      swatch.addEventListener("click", () => {
+        selectedColor = swatch.dataset.color;
+        modalColor.classList.remove("open");
+        stickerInput.value = "";
+        modalText.classList.add("open");
+        setTimeout(() => stickerInput.focus(), 100);
+      });
+    });
+
+    // Сохранение стикера в Firebase
+    document.getElementById("save-sticker").addEventListener("click", () => {
+      const text = stickerInput.value.trim();
+      if (!text) return;
+      push(ref(db, "stickers"), {
+        tab: currentTab,
+        color: selectedColor,
+        text: text,
+        author: userName,
+        createdAt: Date.now()
+      });
+      closeModals();
+    });
+
+    // Удаление: ДА
+    document.getElementById("confirm-yes").addEventListener("click", () => {
+      if (stickerToDelete) {
+        remove(ref(db, `stickers/${stickerToDelete}`));
+        stickerToDelete = null;
+      }
+      closeModals();
+    });
+
+    // Удаление: НЕТ -> Поздравление
+    document.getElementById("confirm-no").addEventListener("click", () => {
+      closeModals();
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2500);
+    });
+
+    window.closeModals = function() {
+      modalColor.classList.remove("open");
+      modalText.classList.remove("open");
+      modalDelete.classList.remove("open");
+    };
+  </script>
+</body>
+</html>
