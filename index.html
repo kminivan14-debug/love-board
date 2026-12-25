@@ -4,11 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Доска Любви</title>
-  <!-- Подключаем Telegram WebApp SDK -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg-color: #FFF9C4; /* Нежно-желтый */
+      --bg-color: #FFF9C4;
       --pattern-opacity: 0.14;
       --text-color: #3E2723;
       --header-bg: rgba(255, 255, 255, 0.78);
@@ -19,7 +18,7 @@
     }
 
     body.dark-theme {
-      --bg-color: #161829; /* Глубокий ночной */
+      --bg-color: #161829;
       --pattern-opacity: 0.18;
       --text-color: #F5F5F5;
       --header-bg: rgba(22, 24, 41, 0.85);
@@ -47,7 +46,6 @@
       transition: background-color 0.35s ease, color 0.35s ease;
     }
 
-    /* Фоновый слой с эмодзи */
     #emoji-bg {
       position: fixed;
       inset: 0;
@@ -64,7 +62,6 @@
       transform: rotate(-8deg) scale(1.15);
     }
 
-    /* Анимация приветствия */
     #splash {
       position: fixed;
       inset: 0;
@@ -101,13 +98,13 @@
       to { opacity: 0; visibility: hidden; }
     }
 
-    /* Шапка */
     header {
       position: relative;
       z-index: 2;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
       padding: 12px 16px;
       background: var(--header-bg);
       backdrop-filter: blur(10px);
@@ -119,6 +116,26 @@
       display: flex;
       align-items: center;
       gap: 6px;
+      white-space: nowrap;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .bot-link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-color);
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
     }
     #theme-toggle {
       background: none;
@@ -132,9 +149,9 @@
       justify-content: center;
       cursor: pointer;
       color: var(--text-color);
+      flex-shrink: 0;
     }
 
-    /* Доска со стикерами (компактно, чтобы влезало ~10 шт) */
     main {
       position: relative;
       z-index: 1;
@@ -193,7 +210,6 @@
       font-weight: 600;
     }
 
-    /* Кнопка добавления (+) */
     #fab-add {
       position: fixed;
       right: 16px;
@@ -215,7 +231,6 @@
     }
     #fab-add:active { transform: scale(0.92); }
 
-    /* Нижняя навигация */
     nav {
       position: fixed;
       bottom: 0;
@@ -252,7 +267,6 @@
       transform: translateY(-2px);
     }
 
-    /* Модальные окна */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -318,7 +332,6 @@
     .btn-danger { background: #ff5252; color: #fff; }
     .btn-success { background: #4caf50; color: #fff; }
 
-    /* Всплывающее поздравление */
     #toast {
       position: fixed;
       top: 50%;
@@ -345,30 +358,27 @@
 </head>
 <body>
 
-  <!-- Яркая заставка -->
   <div id="splash">
     <div class="splash-heart">❤️</div>
     <div class="splash-title">Доска Любви</div>
   </div>
 
-  <!-- Фоновые эмодзи -->
   <div id="emoji-bg"></div>
 
-  <!-- Шапка -->
   <header>
     <div class="header-title">Доска Любви ❤️</div>
-    <button id="theme-toggle" title="Сменить тему">🌙</button>
+    <div class="header-actions">
+      <a id="open-bot-btn" class="bot-link-btn" href="https://t.me/my_love_board_bot" target="_blank" rel="noopener noreferrer">Бот</a>
+      <button id="theme-toggle" title="Сменить тему">🌙</button>
+    </div>
   </header>
 
-  <!-- Поле стикеров -->
   <main>
     <div id="stickers-grid" class="stickers-grid"></div>
   </main>
 
-  <!-- Кнопка создания стикера -->
   <button id="fab-add">+</button>
 
-  <!-- 5 вкладок снизу -->
   <nav>
     <button class="nav-btn active" data-tab="schedule">
       <span class="icon">📅</span>
@@ -392,7 +402,6 @@
     </button>
   </nav>
 
-  <!-- Модалка 1: Выбор цвета -->
   <div id="modal-color" class="modal-backdrop">
     <div class="modal-box">
       <h3>Выбери цвет стикера 🎨</h3>
@@ -410,7 +419,6 @@
     </div>
   </div>
 
-  <!-- Модалка 2: Ввод текста -->
   <div id="modal-text" class="modal-backdrop">
     <div class="modal-box">
       <h3>Напиши послание 💌</h3>
@@ -422,7 +430,6 @@
     </div>
   </div>
 
-  <!-- Модалка 3: Подтверждение удаления -->
   <div id="modal-delete" class="modal-backdrop">
     <div class="modal-box">
       <h3>Точно хотите удалить?</h3>
@@ -433,28 +440,30 @@
     </div>
   </div>
 
-  <!-- Поздравление -->
   <div id="toast">Ты выполнила цель! 🎉</div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getDatabase, ref, push, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-    // === ВСТАВЬТЕ СЮДА ВАШИ НАСТРОЙКИ ИЗ FIREBASE (Шаг 2) ===
+    const BOT_USERNAME = "my_love_board_bot";
+
     const firebaseConfig = {
-      apiKey: "ВСТАВЬ_СЮДА",
-      authDomain: "ВСТАВЬ_СЮДА",
-      databaseURL: "ВСТАВЬ_СЮДА",
-      projectId: "ВСТАВЬ_СЮДА",
-      storageBucket: "ВСТАВЬ_СЮДА",
-      messagingSenderId: "ВСТАВЬ_СЮДА",
-      appId: "ВСТАВЬ_СЮДА"
+      apiKey: "AIzaSyA58hYwKtLLPAvQMaI6_XuYmZiZwJQfHcw",
+      authDomain: "love-board-db194.firebaseapp.com",
+      databaseURL: "https://love-board-db194-default-rtdb.firebaseio.com",
+      projectId: "love-board-db194",
+      storageBucket: "love-board-db194.firebasestorage.app",
+      messagingSenderId: "184364843450",
+      appId: "1:184364843450:web:5b2744a7fe553c8d629d83"
     };
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
-    // Инициализация Telegram
+    const openBotBtn = document.getElementById("open-bot-btn");
+    openBotBtn.href = `https://t.me/${BOT_USERNAME}`;
+
     const tg = window.Telegram?.WebApp;
     let userName = "Я";
     if (tg) {
@@ -463,6 +472,10 @@
       if (tg.initDataUnsafe?.user?.first_name) {
         userName = tg.initDataUnsafe.user.first_name;
       }
+      openBotBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        tg.openTelegramLink(`https://t.me/${BOT_USERNAME}`);
+      });
     }
 
     const tabEmojis = {
@@ -486,21 +499,18 @@
     const stickerInput = document.getElementById("sticker-input");
     const toast = document.getElementById("toast");
 
-    // Фон из эмодзи
     function updateBgPattern(tab) {
       const emoji = tabEmojis[tab] || "❤️";
       emojiBg.innerHTML = Array(60).fill(`<div>${emoji}</div>`).join("");
     }
     updateBgPattern(currentTab);
 
-    // Переключение темы
     const themeBtn = document.getElementById("theme-toggle");
     themeBtn.addEventListener("click", () => {
       document.body.classList.toggle("dark-theme");
       themeBtn.textContent = document.body.classList.contains("dark-theme") ? "☀️" : "🌙";
     });
 
-    // Переключение вкладок
     document.querySelectorAll(".nav-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
@@ -511,7 +521,6 @@
       });
     });
 
-    // Подписка на общую базу данных (стикеры появляются мгновенно у обоих)
     const stickersRef = ref(db, "stickers");
     onValue(stickersRef, (snapshot) => {
       allStickers = snapshot.val() || {};
@@ -546,12 +555,10 @@
       });
     }
 
-    // Открытие выбора цвета
     document.getElementById("fab-add").addEventListener("click", () => {
       modalColor.classList.add("open");
     });
 
-    // Выбор цвета -> переход к тексту
     document.querySelectorAll(".color-swatch").forEach(swatch => {
       swatch.addEventListener("click", () => {
         selectedColor = swatch.dataset.color;
@@ -562,7 +569,6 @@
       });
     });
 
-    // Сохранение стикера в Firebase
     document.getElementById("save-sticker").addEventListener("click", () => {
       const text = stickerInput.value.trim();
       if (!text) return;
@@ -576,7 +582,6 @@
       closeModals();
     });
 
-    // Удаление: ДА
     document.getElementById("confirm-yes").addEventListener("click", () => {
       if (stickerToDelete) {
         remove(ref(db, `stickers/${stickerToDelete}`));
@@ -585,7 +590,6 @@
       closeModals();
     });
 
-    // Удаление: НЕТ -> Поздравление
     document.getElementById("confirm-no").addEventListener("click", () => {
       closeModals();
       toast.classList.add("show");
